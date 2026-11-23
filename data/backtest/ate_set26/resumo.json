@@ -1,6 +1,6 @@
 {
   "periodo": {
-    "inicio": "2021-12-06",
+    "inicio": "2021-12-10",
     "fim": "2026-09-30",
     "rebalanceamentos": 20,
     "janela_calibracao": 504,
@@ -43,9 +43,9 @@
       "igual": 8.0
     },
     "intermediario": {
-      "combinada": 9.05,
-      "fundamentalista": 8.9,
-      "estatistica": 8.25,
+      "combinada": 9.5,
+      "fundamentalista": 9.5,
+      "estatistica": 8.95,
       "igual": 10.0
     },
     "arrojado": {
@@ -58,15 +58,15 @@
   "otimizacao_combinada": {
     "conservador": {
       "rebalanceamentos": 20,
-      "recurso_escore": 1,
+      "recurso_escore": 0,
       "pesos_no_teto_medio": 0.0,
       "acoes_medio": 8.0
     },
     "intermediario": {
       "rebalanceamentos": 20,
-      "recurso_escore": 9,
-      "pesos_no_teto_medio": 2.7,
-      "acoes_medio": 9.05
+      "recurso_escore": 11,
+      "pesos_no_teto_medio": 2.0,
+      "acoes_medio": 9.5
     },
     "arrojado": {
       "rebalanceamentos": 20,
