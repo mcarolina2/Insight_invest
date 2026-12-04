@@ -146,6 +146,7 @@ h1.titulo-carteira{font-size:22px;font-weight:700;letter-spacing:-.5px;margin:0}
 .fopt .qtd{opacity:.6;margin-left:4px;font-size:11px}
 .ajustes-linha{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 .ajustes-linha:last-child{margin-bottom:0}
+.nota-sem-acoes{font-size:12px;color:var(--muted);background:var(--bg);border-left:3px solid var(--accent);padding:10px 12px!important;line-height:1.5}
 .ajustes-linha .rot{font-size:12px;color:var(--muted);min-width:92px}
 .ajustes-linha select{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;
          padding:5px 8px;font-size:12px;font-family:inherit}
@@ -155,6 +156,37 @@ h1.titulo-carteira{font-size:22px;font-weight:700;letter-spacing:-.5px;margin:0}
 .an-leg label{cursor:pointer;user-select:none}
 .an-leg input{vertical-align:middle;margin:0 4px 0 0;accent-color:var(--accent)}
 .impressao-cab{font-size:12px;color:#4b5563;margin:-12px 0 16px}
+/* Simulador de carteira teórica */
+.sim-card{background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:18px;margin-bottom:16px}
+.sim-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start;margin-bottom:12px}
+.sim-title{font-size:15px;font-weight:700;margin-bottom:4px}
+.sim-sub{font-size:12px;color:var(--muted);max-width:640px;line-height:1.5}
+.sim-valor{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.sim-card input{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-family:'DM Sans',sans-serif;font-size:13px}
+.sim-card input[type=number].sim-pct{width:82px;text-align:right}
+.sim-tab{width:100%;border-collapse:collapse;font-size:13px}
+.sim-tab th{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)}
+.sim-tab td{padding:6px 8px;border-bottom:1px solid var(--border)}
+.sim-tab .num{text-align:right}
+.sim-rm{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:2px 6px}
+.sim-rm:hover{color:var(--red)}
+.sim-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.sim-add #sim-novo{min-width:220px}
+.sim-total{font-size:12px;margin:6px 0 12px}
+.sim-total.erro{color:var(--red)}
+.sim-btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn-sim{font-size:13px;padding:8px 18px;border-radius:8px;border:none;background:var(--accent);color:#fff;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600}
+.btn-sim:disabled{opacity:.5;cursor:not-allowed}
+.sim-cmp{width:100%;border-collapse:collapse;font-size:13px;margin-top:14px}
+.sim-cmp th,.sim-cmp td{padding:7px 10px;border-bottom:1px solid var(--border);text-align:right}
+.sim-cmp th:first-child,.sim-cmp td:first-child{text-align:left;color:var(--muted)}
+.sim-cmp th{font-size:11px;color:var(--muted);font-weight:600}
+.sim-alerta{font-size:12px;border-radius:8px;padding:8px 12px;margin-top:8px;line-height:1.5}
+.sim-alerta.alerta{background:var(--tint-red, rgba(239,68,68,.12));color:var(--red);border:1px solid var(--red)}
+.sim-alerta.info{background:var(--surface2);color:var(--muted);border:1px solid var(--border)}
+.sim-alerta.ok{background:var(--tint-green, rgba(34,197,94,.12));color:var(--green);border:1px solid var(--green)}
+.banner-sim{background:var(--surface2);border:1px dashed var(--accent);border-radius:8px;padding:8px 14px;font-size:12px;margin-bottom:12px;display:none;justify-content:space-between;align-items:center;gap:10px}
+.mb-manual{background:var(--tint-green, rgba(34,197,94,.12));color:var(--green)}
 {% endblock %}
 
 {% block conteudo %}
@@ -198,6 +230,12 @@ h1.titulo-carteira{font-size:22px;font-weight:700;letter-spacing:-.5px;margin:0}
       </select>
     </div>
     <div class="ajustes-linha">
+      <span class="rot">Perda aceita<span class="ajuda" tabindex="0">?<span class="dica">Perda máxima em 12 meses usada para dividir o dinheiro entre ações e renda fixa. O padrão é a sua resposta no questionário; você pode escolher outro limite, nunca acima do teto do seu perfil.</span></span></span>
+      <div class="filtro-opts" id="f-perda">
+        {% for o in opcoes_perda %}<button class="fopt" data-val="{{ o.val }}">{{ o.rotulo }}</button>{% endfor %}
+      </div>
+    </div>
+    <div class="ajustes-linha">
       <span class="rot">Simular em<span class="ajuda" tabindex="0">?<span class="dica">Período usado nos gráficos de comportamento e na comparação com Ibovespa e 1/N. A escolha das ações e dos pesos usa sempre 3 anos de preços, como na metodologia.</span></span></span>
       <div class="filtro-opts" id="f-horizonte">
         {% for h in horizontes %}<button class="fopt" data-val="{{ h }}">{{ h }} ano{{ h|pluralize }}</button>{% endfor %}
@@ -213,6 +251,7 @@ h1.titulo-carteira{font-size:22px;font-weight:700;letter-spacing:-.5px;margin:0}
   </div>
 </div>
 
+<div class="banner-sim" id="banner-sim"><span>Você está vendo a <b>sua carteira simulada</b>. Os números abaixo são dela, não da sugerida.</span><button class="fopt" onclick="voltarSugerida()">Voltar à carteira sugerida</button></div>
 <div class="divisao-rf" id="divisao"></div>
 <div class="erro-otim" id="erro"></div>
 <div class="aviso-otim" id="aviso"></div>
@@ -251,6 +290,33 @@ h1.titulo-carteira{font-size:22px;font-weight:700;letter-spacing:-.5px;margin:0}
   </div>
 </div>
 
+
+<div class="sim-card" id="sim-card">
+  <div class="sim-head">
+    <div>
+      <div class="sim-title">Monte sua carteira teórica</div>
+      <div class="sim-sub">Comece pela carteira sugerida e ajuste: mude os percentuais, tire ações ou inclua outras. O que faltar para 100% fica em renda fixa.
+        Ao simular, a página mostra como ficariam o retorno esperado, o risco e a perda provável, comparados com a sugerida. É só uma simulação: nada é investido.</div>
+    </div>
+    <label class="sim-valor">Valor a investir (R$)<input type="number" id="sim-valor" min="0" step="100" value="10000"></label>
+  </div>
+  <table class="sim-tab">
+    <thead><tr><th>Ativo</th><th>Setor</th><th class="num">Escore</th><th class="num">% da carteira</th><th class="num">Valor</th><th></th></tr></thead>
+    <tbody id="sim-body"></tbody>
+  </table>
+  <div class="sim-add">
+    <input list="sim-lista" id="sim-novo" placeholder="Incluir ação (ex.: WEGE3)" autocomplete="off" aria-label="Incluir ação">
+    <datalist id="sim-lista">{% for a in acoes_disponiveis %}<option value="{{ a.ticker }}">{{ a.setor }} · escore {{ a.score }}</option>{% endfor %}</datalist>
+    <button class="fopt" id="sim-add-btn" type="button">Incluir</button>
+    <button class="fopt" id="sim-iguais" type="button">Dividir as ações igualmente</button>
+    <button class="fopt" id="sim-sugerida" type="button">Recomeçar da sugerida</button>
+    <button class="fopt" id="sim-zerar" type="button">Tirar todas as ações</button>
+  </div>
+  <div class="sim-total" id="sim-total"></div>
+  <div class="sim-btns"><button class="btn-sim" id="sim-simular" type="button">Simular minha carteira</button></div>
+  <div id="sim-resultado"></div>
+</div>
+{{ acoes_disponiveis|json_script:"acoes-sim" }}
 <div class="fronteira-card">
   <div class="fronteira-title">Risco × retorno: fronteira eficiente das ações e combinações com a renda fixa (tracejado)<span class="ajuda" tabindex="0">?<span class="dica">Cada ponto da linha roxa é a melhor combinação das ações escolhidas para um nível de risco. A linha tracejada mistura renda fixa e ações: quanto mais perto da renda fixa, menos risco e menos retorno esperado.</span></span></div>
   <canvas id="fronteira" width="1000" height="220" style="width:100%"></canvas>
@@ -290,10 +356,11 @@ const MODELO_INFO = {
   sharpe:      {label:'Máximo Sharpe',               cls:'mb-sharpe',    desc:'Maximiza o retorno por unidade de risco'},
   risk_parity: {label:'Paridade de Risco',           cls:'mb-rp',        desc:'Cada ativo contribui igualmente para o risco total'},
   score:       {label:'Alocação por escore',         cls:'mb-score',     desc:'Pesos proporcionais ao escore do Insight Invest'},
+  manual:      {label:'Montada por você',            cls:'mb-manual',    desc:'Percentuais escolhidos no simulador; as métricas usam os mesmos estimadores da sugerida'},
 };
 
 const QTD_PADRAO = {{ qtd_ativos }};
-let estado = {risco:'{{ risco_padrao }}', retorno:'{{ retorno_padrao }}', setores:[], qtd_ativos:QTD_PADRAO, horizonte:{{ horizonte_padrao }}};
+let estado = {risco:'{{ risco_padrao }}', retorno:'{{ retorno_padrao }}', setores:[], qtd_ativos:QTD_PADRAO, horizonte:{{ horizonte_padrao }}, perda:'questionario'};
 let serieVisivel = {um_n:true, ibovespa:true, rf:true};
 const ajuda = t => `<span class="ajuda" tabindex="0">?<span class="dica">${t}</span></span>`;
 let dados = null;
@@ -309,6 +376,9 @@ function marcarFiltros(){
   }
   document.querySelectorAll('#f-horizonte .fopt').forEach(b=>{
     b.className = 'fopt' + (+b.dataset.val === estado.horizonte ? ' sel-setor' : '');
+  });
+  document.querySelectorAll('#f-perda .fopt').forEach(b=>{
+    b.className = 'fopt' + (b.dataset.val === estado.perda ? ' sel-setor' : '');
   });
   document.querySelectorAll('#f-setor .fopt').forEach(b=>{
     const v = b.dataset.val;
@@ -330,6 +400,12 @@ document.getElementById('f-horizonte').addEventListener('click', ev=>{
   const b = ev.target.closest('.fopt');
   if (!b || estado.horizonte === +b.dataset.val) return;
   estado.horizonte = +b.dataset.val;
+  otimizar();
+});
+document.getElementById('f-perda').addEventListener('click', ev=>{
+  const b = ev.target.closest('.fopt');
+  if (!b || estado.perda === b.dataset.val) return;
+  estado.perda = b.dataset.val;
   otimizar();
 });
 // Setores: seleção múltipla; "Todos" limpa
@@ -367,6 +443,9 @@ async function executarOtimizacao(){
     if (id !== requisicaoAtual) return;           // usuário já mudou o filtro
     if (!r.ok || json.erro){ mostrarErro(json.erro || 'Erro ao calcular a carteira.'); return; }
     dados = json;
+    sugerida = json;
+    modoSim = false;
+    if (!simEditado) carregarSugeridaNoSimulador();
     renderizar();
   } catch(e){
     if (id === requisicaoAtual) mostrarErro('Não foi possível conectar ao servidor.');
@@ -379,6 +458,146 @@ function mostrarErro(msg){
   const el = document.getElementById('erro');
   el.textContent = msg; el.style.display = 'block';
   document.getElementById('aviso').style.display = 'none';
+}
+
+
+// ── Simulador de carteira teórica ─────────────────────────────
+const URL_SIMULAR = "{% url 'scoring:simular' %}";
+const ACOES_SIM = Object.fromEntries(JSON.parse(document.getElementById('acoes-sim').textContent).map(a => [a.ticker, a]));
+let sugerida = null, modoSim = false, simEditado = false;
+let sim = [];                       // [{ticker, pct}] só ações; renda fixa = 100 - soma
+const fmtR = v => 'R$ ' + Number(v).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const lerNum = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : 0; };
+const valorSim = () => Math.max(0, lerNum(document.getElementById('sim-valor').value));
+const somaSim = () => sim.reduce((t, a) => t + a.pct, 0);
+
+function carregarSugeridaNoSimulador(){
+  if (!sugerida) return;
+  sim = sugerida.alocacao.filter(a => a.tipo === 'acao' && a.pct > 0).map(a => ({ticker: a.ticker, pct: +a.pct.toFixed(2)}));
+  // sugerida 100% em renda fixa: parte das ações do perfil com os pesos dentro das ações
+  if (!sim.length) sim = sugerida.alocacao.filter(a => a.tipo === 'acao')
+                                   .map(a => ({ticker: a.ticker, pct: 0}));
+  renderSimulador();
+}
+function renderSimulador(){
+  const v = valorSim();
+  const rf = Math.max(0, 100 - somaSim());
+  const linhas = [`<tr><td class="ticker-cell" style="color:${COR_RF}">Renda fixa</td>
+      <td style="color:var(--muted);font-size:12px">Tesouro Selic / CDB 100% do CDI</td><td></td>
+      <td class="num" id="sim-rf-pct">${fmtBR(rf, 2)}%</td><td class="num" id="sim-rf-val">${fmtR(v*rf/100)}</td><td></td></tr>`];
+  sim.forEach((a, i) => {
+    const info = ACOES_SIM[a.ticker] || {};
+    linhas.push(`<tr><td class="ticker-cell"><a href="/ativo/${esc(a.ticker)}/" style="color:var(--text);text-decoration:none">${esc(a.ticker)}</a></td>
+      <td style="color:var(--muted);font-size:12px">${esc(info.setor || '—')}</td>
+      <td class="num">${info.score ?? '—'}</td>
+      <td class="num"><input type="number" class="sim-pct" min="0" max="100" step="0.5" value="${a.pct}" data-i="${i}" aria-label="Percentual de ${esc(a.ticker)}"> %</td>
+      <td class="num" id="sim-val-${i}">${fmtR(v*a.pct/100)}</td>
+      <td><button class="sim-rm" data-rm="${i}" title="Tirar ${esc(a.ticker)}" aria-label="Tirar ${esc(a.ticker)}">✕</button></td></tr>`);
+  });
+  document.getElementById('sim-body').innerHTML = linhas.join('');
+  atualizarTotaisSim();
+}
+function atualizarTotaisSim(){
+  const v = valorSim(), soma = somaSim(), rf = 100 - soma;
+  document.getElementById('sim-rf-pct').textContent = fmtBR(Math.max(rf, 0), 2) + '%';
+  document.getElementById('sim-rf-val').textContent = fmtR(v * Math.max(rf, 0) / 100);
+  sim.forEach((a, i) => { const el = document.getElementById('sim-val-' + i); if (el) el.textContent = fmtR(v * a.pct / 100); });
+  const tot = document.getElementById('sim-total');
+  const btn = document.getElementById('sim-simular');
+  if (soma > 100.0001) {
+    tot.className = 'sim-total erro';
+    tot.textContent = `As ações somam ${fmtBR(soma, 2)}%: reduza ${fmtBR(soma - 100, 2)} ponto(s) para não passar de 100%.`;
+    btn.disabled = true;
+  } else {
+    tot.className = 'sim-total muted';
+    tot.textContent = `${sim.filter(a => a.pct > 0).length} ação(ões) com ${fmtBR(soma, 2)}% da carteira; ${fmtBR(rf, 2)}% em renda fixa.`;
+    btn.disabled = false;
+  }
+}
+document.getElementById('sim-body').addEventListener('input', ev => {
+  const i = ev.target.dataset.i;
+  if (i === undefined) return;
+  sim[+i].pct = Math.min(100, Math.max(0, lerNum(ev.target.value)));
+  simEditado = true; atualizarTotaisSim();
+});
+document.getElementById('sim-body').addEventListener('click', ev => {
+  const i = ev.target.dataset.rm;
+  if (i === undefined) return;
+  sim.splice(+i, 1); simEditado = true; renderSimulador();
+});
+document.getElementById('sim-valor').addEventListener('input', atualizarTotaisSim);
+function incluirAcao(){
+  const campo = document.getElementById('sim-novo');
+  const t = campo.value.trim().toUpperCase().split(/\s/)[0];
+  if (!t) return;
+  if (!ACOES_SIM[t]) { mostrarErroSim(`${t} não está na lista de ações com escore e negociação suficiente.`); return; }
+  if (sim.some(a => a.ticker === t)) { mostrarErroSim(`${t} já está na carteira.`); return; }
+  const livre = Math.max(0, 100 - somaSim());
+  sim.push({ticker: t, pct: +Math.min(5, livre).toFixed(2)});
+  campo.value = ''; simEditado = true; renderSimulador();
+}
+document.getElementById('sim-add-btn').addEventListener('click', incluirAcao);
+document.getElementById('sim-novo').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); incluirAcao(); } });
+document.getElementById('sim-iguais').addEventListener('click', () => {
+  if (!sim.length) return;
+  const total = somaSim() > 0 ? somaSim() : (sugerida?.pct_acoes || 50);
+  const cada = Math.floor(total / sim.length * 100) / 100;
+  sim.forEach(a => a.pct = cada); simEditado = true; renderSimulador();
+});
+document.getElementById('sim-sugerida').addEventListener('click', () => { simEditado = false; carregarSugeridaNoSimulador(); });
+document.getElementById('sim-zerar').addEventListener('click', () => { sim = []; simEditado = true; renderSimulador(); });
+function mostrarErroSim(msg){
+  document.getElementById('sim-resultado').innerHTML = `<div class="sim-alerta alerta">${esc(msg)}</div>`;
+}
+
+document.getElementById('sim-simular').addEventListener('click', async () => {
+  const btn = document.getElementById('sim-simular');
+  btn.disabled = true; btn.textContent = 'Simulando…';
+  document.getElementById('loading').style.display = 'flex';
+  try {
+    const r = await fetch(URL_SIMULAR, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+      body: JSON.stringify({itens: sim.filter(a => a.pct > 0), horizonte: estado.horizonte})});
+    const json = await r.json().catch(() => ({erro: 'Resposta inválida do servidor.'}));
+    if (!r.ok || json.erro) { mostrarErroSim(json.erro || 'Não foi possível simular.'); return; }
+    dados = json; modoSim = true;
+    renderizar();
+    renderResultadoSim(json);
+  } catch(e) {
+    mostrarErroSim('Não foi possível conectar ao servidor.');
+  } finally {
+    btn.textContent = 'Simular minha carteira'; atualizarTotaisSim();
+    document.getElementById('loading').style.display = 'none';
+  }
+});
+function voltarSugerida(){
+  if (!sugerida) return;
+  dados = sugerida; modoSim = false; renderizar();
+  document.getElementById('sim-resultado').innerHTML = '';
+}
+function renderResultadoSim(s){
+  const g = sugerida ? sugerida.metricas || {} : {}, m = s.metricas || {}, v = valorSim();
+  const linha = (rot, a, b, fmt) => `<tr><td>${rot}</td><td>${a == null ? '—' : fmt(a)}</td><td><b>${b == null ? '—' : fmt(b)}</b></td></tr>`;
+  const p = x => fmtBR(x * 100, 1) + '%';
+  const ganho = x => fmtR(v * x);
+  const alertas = (s.alertas || []).map(a => `<div class="sim-alerta ${a.nivel}">${esc(a.texto)}</div>`).join('')
+    || '<div class="sim-alerta ok">A carteira montada respeita os limites do seu perfil.</div>';
+  document.getElementById('sim-resultado').innerHTML = `
+    <table class="sim-cmp">
+      <thead><tr><th></th><th>Sugerida</th><th>Sua carteira</th></tr></thead>
+      <tbody>
+        ${linha('Em ações', sugerida?.pct_acoes / 100, s.pct_acoes / 100, p)}
+        ${linha('Retorno esperado (a.a.)', g.retorno, m.retorno, p)}
+        ${linha('Volatilidade (a.a.)', g.volatilidade, m.volatilidade, p)}
+        ${linha('Índice de Sharpe', g.sharpe, m.sharpe, x => fmtBR(x, 2))}
+        ${linha('Perda provável em 12 meses (95%)', g.perda_provavel_12m, m.perda_provavel_12m, p)}
+        ${linha(`Ganho esperado em 12 meses sobre ${fmtR(v)}`, g.retorno, m.retorno, ganho)}
+        ${linha(`Perda provável em 12 meses sobre ${fmtR(v)}`, g.perda_provavel_12m, m.perda_provavel_12m, ganho)}
+      </tbody>
+    </table>
+    <div class="muted" style="font-size:11px;margin-top:6px">Estimativas com os mesmos três anos de preços da carteira sugerida; o passado não garante o futuro.
+      A página toda agora mostra a sua carteira; use "Voltar à carteira sugerida" para comparar.</div>
+    ${alertas}`;
 }
 
 // ── Renderização ──────────────────────────────────────────────
@@ -404,6 +623,7 @@ function renderizar(){
 
   if (dados.qtd_ativos) document.getElementById('limites-txt').textContent =
     `até ${dados.qtd_ativos} ações · máx. ${String(dados.max_pct).replace('.', ',')}% por ação`;
+  document.getElementById('banner-sim').style.display = modoSim ? 'flex' : 'none';
   renderCabecalhoImpressao();
   renderPie(); renderTabela(); renderFronteira();
   renderEstatistica(); renderMacro();
@@ -418,13 +638,23 @@ const corItem = (a,i) => a.tipo === 'renda_fixa' ? COR_RF : PALETA[i%PALETA.leng
 function renderDivisao(){
   const el = document.getElementById('divisao');
   const rf = dados.pct_renda_fixa || 0, acoes = dados.pct_acoes ?? 100;
+  if (dados.modelo === 'manual') {
+    const pp = (dados.metricas || {}).perda_provavel_12m;
+    el.innerHTML = `
+      <b>${fmtBR(rf, 1)}% em renda fixa</b> (Tesouro Selic / CDB 100% do CDI) e <b>${fmtBR(acoes, 1)}% em ações</b>, escolhidos por você.
+      <div class="barra-rf"><div style="width:${rf}%;background:${COR_RF}"></div><div style="width:${acoes}%;background:var(--accent)"></div></div>
+      <span class="muted">Perda provável em 12 meses (95% de confiança): ${pp != null ? fmtBR(pp*100, 1) + '%' : '—'}.
+      ${dados.perda_max == null ? 'Seu perfil não tem limite de perda.' : `Seu limite: ${fmtBR(dados.perda_max*100, 0)}%.`}</span>`;
+    el.style.display = 'block';
+    return;
+  }
   const pm = dados.perda_max;
   const limite = pm === null || pm === undefined ? 'perdas acima de 15% em 12 meses' : (pm === 0 ? 'nenhuma perda' : `perda de até ${fmtBR((pm*100), 0)}% em 12 meses`);
   const ma = dados.metricas_acoes || {};
   el.innerHTML = `
     <b>${fmtBR(rf, 0)}% em renda fixa</b> (Tesouro Selic / CDB 100% do CDI) e <b>${fmtBR(acoes, 0)}% em ações</b>.
     <div class="barra-rf"><div style="width:${rf}%;background:${COR_RF}"></div><div style="width:${acoes}%;background:var(--accent)"></div></div>
-    <span class="muted">Limite usado: ${limite} (o menor entre a perda que você aceitou no questionário e o teto do seu perfil). A parte em ações é a maior que mantém a perda provável
+    <span class="muted">Limite usado: ${limite} (${estado.perda === 'questionario' ? 'o menor entre a perda que você aceitou no questionário e o teto do seu perfil' : 'escolhido em Ajustes, dentro do teto do seu perfil'}). A parte em ações é a maior que mantém a perda provável
     em 12 meses (95% de confiança) dentro desse limite${ma.volatilidade ? `, dada a volatilidade de ${fmtBR((ma.volatilidade*100), 1)}% a.a. das ações` : ''}.
     As ações escolhidas são as mesmas para todos do seu perfil; o que muda de pessoa para pessoa é essa proporção.</span>`;
   el.style.display = 'block';
@@ -450,12 +680,12 @@ function renderPie(){
     inicio += fatia;
   });
   ctx.beginPath(); ctx.arc(100,100,36,0,Math.PI*2); ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()||'#181c27'; ctx.fill();
-  const nAcoes = ativos.filter(a=>a.tipo!=='renda_fixa').length;
+  const nAcoes = ativos.filter(a=>a.tipo!=='renda_fixa' && a.pct > 0).length;
   document.getElementById('pie-qtd').textContent = nAcoes;
   document.getElementById('pie-lbl').textContent = nAcoes === 1 ? 'ação' : 'ações';
 
   const leg = document.getElementById('legend');
-  leg.innerHTML = ativos.map((a,i)=>`
+  leg.innerHTML = ativos.map((a,i)=> a.pct <= 0 ? '' : `
     <div class="leg-row" data-i="${i}">
       <div class="leg-dot" style="background:${corItem(a,i)}"></div>
       <span class="leg-t">${a.ticker}</span><span class="leg-p">${fmtBR(a.pct, 1)}%</span>
@@ -468,12 +698,16 @@ function renderPie(){
 
 function renderTabela(){
   const ativos = dados.alocacao;
-  const max = Math.max(...ativos.map(a=>a.pct));
+  const max = Math.max(...ativos.map(a=>a.pct), 0.0001);
+  const semAcoes = dados.modelo !== 'manual' && (dados.pct_acoes || 0) === 0 && ativos.some(a=>a.tipo==='acao');
+  const nota = semAcoes ? `<tr><td colspan="5" class="nota-sem-acoes">Com o limite de perda usado, a carteira fica toda em renda fixa.
+    Abaixo estão as ações escolhidas para o seu perfil e o peso que cada uma teria <b>dentro da parte em ações</b>.
+    Para incluí-las, escolha um limite maior em <b>Ajustes → Perda aceita</b> (até o teto do seu perfil).</td></tr>` : '';
   document.getElementById('tbody').innerHTML = ativos.map((a,i)=>{
     const cor = corItem(a,i);
     const barra = `<div style="display:flex;align-items:center;gap:8px">
         <div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:${(a.pct/max*100).toFixed(0)}%;background:${cor}"></div></div></div>
-        <span style="font-weight:600;font-size:13px">${fmtBR(a.pct, 1)}%</span></div>`;
+        <span style="font-weight:600;font-size:13px">${fmtBR(a.pct, 1)}%</span>${a.tipo === 'acao' && a.pct_nas_acoes != null && (dados.pct_acoes||0) < 100 ? `<span class="muted" style="font-size:11px">(${fmtBR(a.pct_nas_acoes, 1)}% das ações)</span>` : ''}</div>`;
     if (a.tipo === 'renda_fixa') {
       return `<tr><td class="ticker-cell" style="color:${cor}">${a.ticker}</td>
         <td style="color:var(--muted);font-size:12px">${a.setor}</td><td>${barra}</td>
@@ -487,7 +721,7 @@ function renderTabela(){
       <td><div class="score-ring" style="color:${scCor};border-color:${scCor}">${Math.round(a.score)}</div></td>
       <td style="color:var(--muted);font-size:12px">${Math.round(a.score_micro)} / ${Math.round(a.score_estat)}</td>
     </tr>`;
-  }).join('');
+  }).map((html, i) => (i === 0 && ativos[0].tipo === 'renda_fixa') ? html + nota : html).join('');
 }
 
 function renderFronteira(){

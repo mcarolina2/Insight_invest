@@ -50,7 +50,33 @@ def carteira_view(request):
         "horizontes": HORIZONTES,
         "horizonte_padrao": HORIZONTE_PADRAO,
         "macro": __import__("scoring.services.macro", fromlist=["x"]).macro_consolidado(),
+        "opcoes_perda": _opcoes_perda_contexto(request.user, perfil),
+        "acoes_disponiveis": _acoes_para_simulador(df),
     })
+
+
+def _acoes_para_simulador(df):
+    """Ações que podem ser incluídas no simulador: as que têm escore no perfil
+    (universo investível), do maior para o menor escore."""
+    if df is None or df.empty:
+        return []
+    df = df.sort_values("score_final", ascending=False)
+    return [{"ticker": r.ticker, "setor": r.setor or "", "score": round(float(r.score_final))}
+            for r in df.itertuples()]
+
+
+def _opcoes_perda_contexto(user, perfil):
+    """Botões do ajuste "Perda aceita": a resposta do questionário (já limitada ao
+    teto do perfil) e os limites permitidos no perfil."""
+    from scoring.services.renda_fixa import (OPCOES_PERDA, opcoes_de_perda,
+                                             perda_maxima_do_usuario)
+    from users.models import PerfilRisco
+    rotulo = lambda v: "sem limite" if v is None else ("nenhuma" if v == 0 else f"até {v * 100:.0f}%")
+    atual = perda_maxima_do_usuario(PerfilRisco.objects.filter(user=user).first(), perfil)
+    opcoes = [{"val": "questionario", "rotulo": f"Minha resposta ({rotulo(atual)})"}]
+    opcoes += [{"val": k, "rotulo": rotulo(OPCOES_PERDA[k])} for k in opcoes_de_perda(perfil)
+               if OPCOES_PERDA[k] != atual]
+    return opcoes
 
 
 QTD_MIN, QTD_MAX = 3, 20
@@ -110,7 +136,12 @@ def otimizar_ajax(request):
     if horizonte not in HORIZONTES:
         return JsonResponse({"erro": "Período inválido."}, status=400)
 
+    # Perda aceita: "questionario" (padrão) ou uma das opções até o teto do perfil.
+    from scoring.services.renda_fixa import OPCOES_PERDA, opcoes_de_perda
     perfil = perfil_do_usuario(request.user)
+    perda_opcao = str(body.get("perda") or "questionario")
+    if perda_opcao != "questionario" and perda_opcao not in opcoes_de_perda(perfil):
+        return JsonResponse({"erro": "Esse limite de perda está acima do teto do seu perfil."}, status=400)
     params = parametros_dos_filtros(risco, retorno)
 
     try:
@@ -128,7 +159,10 @@ def otimizar_ajax(request):
     from users.models import PerfilRisco
 
     rf = taxa_livre_risco()
-    perda_max = perda_maxima_do_usuario(PerfilRisco.objects.filter(user=request.user).first(), perfil)
+    if perda_opcao == "questionario":
+        perda_max = perda_maxima_do_usuario(PerfilRisco.objects.filter(user=request.user).first(), perfil)
+    else:
+        perda_max = OPCOES_PERDA[perda_opcao]
     completa = montar_carteira_completa(res, perda_max, rf)
 
     sp = res["scores_por_ativo"]
@@ -147,7 +181,8 @@ def otimizar_ajax(request):
 
     from scoring.services.analise_carteira import analisar_carteira
     try:
-        pesos_acoes = {a["ticker"]: a["pct"] / 100 for a in alocacao if a["tipo"] == "acao"}
+        pesos_acoes = {a["ticker"]: a["pct"] / 100 for a in alocacao
+                       if a["tipo"] == "acao" and a["pct"] > 0}
         precos_an, ibov = _precos_para_analise(res.get("precos"), list(pesos_acoes), horizonte)
         analise = analisar_carteira(precos_an, pesos_acoes, completa["pct_renda_fixa"], rf, sp,
                                     ibovespa=ibov, horizonte_anos=horizonte)
@@ -166,6 +201,7 @@ def otimizar_ajax(request):
         "pct_acoes": completa["pct_acoes"],
         "pct_renda_fixa": completa["pct_renda_fixa"],
         "perda_max": perda_max,
+        "perda_opcao": perda_opcao,
         "taxa_livre_risco": rf,
         "modelo": res["modelo_usado"],
         "aviso": res["aviso"],
@@ -196,3 +232,85 @@ def _precos_para_analise(precos, tickers: list, horizonte: int):
         logger.warning("Ibovespa indisponível para a comparação da carteira")
         ibov = None
     return precos, ibov
+
+
+@perfil_obrigatorio
+@require_POST
+def simular_ajax(request):
+    """
+    Simulador de carteira teórica.
+    POST JSON: {"itens": [{"ticker": "PETR4", "pct": 10}, ...], "horizonte": 1|2|3|5}
+    Os percentuais são da carteira total; o que faltar para 100% fica em renda fixa.
+    Resposta no mesmo formato de otimizar_ajax, com "modelo": "manual" e "alertas".
+    """
+    from scoring.services.carteira import taxa_livre_risco
+    from scoring.services.motor_scoring_v2 import calcular_scores_v2, config_perfil
+    from scoring.services.precos import liquidez, obter_precos, obter_volumes
+    from scoring.services.renda_fixa import perda_maxima_do_usuario
+    from scoring.services.simulador import SimulacaoInvalida, simular, validar_itens
+    from users.models import PerfilRisco
+
+    try:
+        body = json.loads(request.body or "{}")
+    except json.JSONDecodeError:
+        return JsonResponse({"erro": "JSON inválido."}, status=400)
+    try:
+        horizonte = int(body.get("horizonte") or HORIZONTE_PADRAO)
+    except (TypeError, ValueError):
+        horizonte = 0
+    if horizonte not in HORIZONTES:
+        return JsonResponse({"erro": "Período inválido."}, status=400)
+
+    perfil = perfil_do_usuario(request.user)
+    df = calcular_scores_v2(perfil)
+    scores = {} if df.empty else {
+        r.ticker: {"score_final": round(float(r.score_final), 1),
+                   "score_micro": round(float(r.score_micro), 1),
+                   "score_estat": round(float(r.score_estat), 1),
+                   "setor": r.setor or ""} for r in df.itertuples()}
+    try:
+        pesos = validar_itens(body.get("itens"), set(scores))
+    except SimulacaoInvalida as e:
+        return JsonResponse({"erro": str(e)}, status=400)
+
+    rf = taxa_livre_risco()
+    perda_max = perda_maxima_do_usuario(PerfilRisco.objects.filter(user=request.user).first(), perfil)
+    try:
+        precos = obter_precos(list(pesos), anos=HORIZONTE_PADRAO) if pesos else None
+        liq = liquidez(precos, obter_volumes(list(pesos), anos=HORIZONTE_PADRAO)) if pesos else None
+        res = simular(pesos, precos, rf, config_perfil(perfil), scores, perda_max, liq)
+    except Exception:
+        logger.exception("Erro no simulador de carteira")
+        return JsonResponse({"erro": "Não foi possível simular esta carteira agora."}, status=500)
+
+    from scoring.services.analise_carteira import analisar_carteira
+    try:
+        precos_an, ibov = _precos_para_analise(precos, list(res["pesos"]), horizonte)
+        analise = analisar_carteira(precos_an, res["pesos"], res["pct_renda_fixa"], rf, scores,
+                                    ibovespa=ibov, horizonte_anos=horizonte)
+    except Exception:
+        logger.exception("Erro na análise da carteira simulada")
+        msg = "Não foi possível gerar esta análise agora."
+        analise = {"estatistica": {"disponivel": False, "motivo": msg},
+                   "macro": {"disponivel": False, "motivo": msg}}
+
+    cfg = config_perfil(perfil)
+    return JsonResponse({
+        "perfil": perfil,
+        "analise": analise,
+        "alocacao": res["alocacao"],
+        "metricas": res["metricas"],
+        "metricas_acoes": res["metricas_acoes"],
+        "pct_acoes": res["pct_acoes"],
+        "pct_renda_fixa": res["pct_renda_fixa"],
+        "perda_max": perda_max,
+        "taxa_livre_risco": rf,
+        "modelo": "manual",
+        "aviso": None,
+        "alertas": res["alertas"],
+        "adequada": res["adequada"],
+        "fronteira": res["fronteira"],
+        "qtd_ativos": len(res["pesos"]),
+        "max_pct": round(cfg["max_pct_ativo"] * 100, 1),
+        "horizonte": horizonte,
+    })

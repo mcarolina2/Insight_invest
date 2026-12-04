@@ -8,4 +8,5 @@ app_name = 'scoring'
 urlpatterns = [
     path('',          views.carteira_view, name='carteira'),
     path('otimizar/', views.otimizar_ajax, name='otimizar'),
+    path('simular/',  views.simular_ajax,  name='simular'),
 ]

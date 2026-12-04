@@ -351,7 +351,30 @@ class RendaFixaTests(TestCase):
         d = self.client.post(reverse("scoring:otimizar"), json.dumps({"risco": "medio", "retorno": "medio"}),
                              content_type="application/json").json()
         self.assertEqual(d["pct_renda_fixa"], 100)
-        self.assertEqual([a["tipo"] for a in d["alocacao"]], ["renda_fixa"])
+        # a renda fixa leva 100%, mas as ações do perfil continuam visíveis (0%)
+        self.assertEqual(d["alocacao"][0]["tipo"], "renda_fixa")
+        acoes = [a for a in d["alocacao"] if a["tipo"] == "acao"]
+        self.assertTrue(acoes)
+        self.assertTrue(all(a["pct"] == 0 for a in acoes))
+        self.assertAlmostEqual(sum(a["pct_nas_acoes"] for a in acoes), 100, delta=0.5)
+
+        # ao escolher um limite permitido pelo perfil, as ações entram na carteira
+        perfil = d["perfil"]
+        from scoring.services.renda_fixa import opcoes_de_perda
+        maior = [k for k in opcoes_de_perda(perfil) if k != "0"]
+        if maior:
+            d2 = self.client.post(reverse("scoring:otimizar"),
+                                  json.dumps({"risco": "medio", "retorno": "medio", "perda": maior[-1]}),
+                                  content_type="application/json").json()
+            self.assertGreater(d2["pct_acoes"], 0)
+        # acima do teto do perfil é recusado
+        if "livre" not in opcoes_de_perda(perfil):
+            r = self.client.post(reverse("scoring:otimizar"),
+                                 json.dumps({"risco": "medio", "retorno": "medio", "perda": "livre"}),
+                                 content_type="application/json")
+            self.assertEqual(r.status_code, 400)
+        # a página mostra o ajuste de perda
+        self.assertContains(self.client.get(reverse("scoring:carteira")), "Minha resposta (nenhuma)")
 
     @patch("scoring.services.precos.baixar_precos", side_effect=precos_simulados)
     def test_home_conservador_tem_mais_renda_fixa(self, _):
@@ -744,3 +767,64 @@ class AjustesAvaliacaoV16Tests(TestCase):
         self.assertEqual(calcular_score_macro(m), 60.0)            # 50 + 5*2
         m = SimpleNamespace(**base, ipca_12m=5.0, ibc_br_12m=-1.0)
         self.assertEqual(calcular_score_macro(m), 50 - 6 - 3)
+
+
+class SimuladorCarteiraTests(TestCase):
+    """Simulador de carteira teórica: o usuário escolhe ações e percentuais."""
+
+    def test_validacao_dos_itens(self):
+        from scoring.services.simulador import SimulacaoInvalida, validar_itens
+        ok = validar_itens([{"ticker": "aaa3", "pct": 30}, {"ticker": "BBB3", "pct": "20"},
+                            {"ticker": "CCC3", "pct": 0}], {"AAA3", "BBB3"})
+        self.assertEqual(ok, {"AAA3": 0.30, "BBB3": 0.20})          # pct 0 é ignorado
+        with self.assertRaises(SimulacaoInvalida):
+            validar_itens([{"ticker": "AAA3", "pct": 70}, {"ticker": "BBB3", "pct": 40}], {"AAA3", "BBB3"})
+        with self.assertRaises(SimulacaoInvalida):
+            validar_itens([{"ticker": "XXX3", "pct": 10}], {"AAA3"})
+        with self.assertRaises(SimulacaoInvalida):
+            validar_itens([{"ticker": "AAA3", "pct": -5}], {"AAA3"})
+
+    def test_metricas_e_alertas(self):
+        from scoring.services.simulador import simular
+        precos = precos_simulados(["AAA3", "BBB3"], 3)
+        cfg = {"max_pct_ativo": 0.15, "score_min": 30, "qtd_ativos": 10}
+        scores = {"AAA3": {"score_final": 60}, "BBB3": {"score_final": 20}}
+        r = simular({"AAA3": 0.40, "BBB3": 0.20}, precos, 0.12, cfg, scores, perda_max=0.05)
+        self.assertAlmostEqual(r["pct_acoes"], 60)
+        self.assertAlmostEqual(r["pct_renda_fixa"], 40)
+        self.assertEqual(r["alocacao"][0]["tipo"], "renda_fixa")
+        textos = " ".join(a["texto"] for a in r["alertas"])
+        self.assertIn("não é adequada", textos)              # perda provável > 5%
+        self.assertIn("AAA3", textos)                        # 40% > teto de 15%
+        self.assertIn("BBB3 tem escore abaixo", textos)
+        self.assertFalse(r["adequada"])
+        # carteira pequena em ações respeita o limite
+        r2 = simular({"AAA3": 0.05, "BBB3": 0.05}, precos, 0.12,
+                     {**cfg, "score_min": 0}, scores, perda_max=0.15)
+        self.assertTrue(r2["adequada"])
+        self.assertLessEqual(r2["metricas"]["perda_provavel_12m"], 0.15)
+
+    @patch("scoring.services.precos.baixar_precos", side_effect=precos_simulados)
+    def test_endpoint(self, _):
+        criar_base()
+        u = User.objects.create_user("sim", password="x-senha-123")
+        self.client.force_login(u)
+        self.client.post(reverse("users:quiz"), respostas_quiz(2))
+        pagina = self.client.get(reverse("scoring:carteira"))
+        self.assertContains(pagina, "Monte sua carteira teórica")
+        from scoring.services.motor_scoring_v2 import calcular_scores_v2
+        from users.models import perfil_do_usuario
+        t = calcular_scores_v2(perfil_do_usuario(u)).sort_values("score_final")["ticker"].tolist()
+        d = self.client.post(reverse("scoring:simular"),
+                             json.dumps({"itens": [{"ticker": t[-1], "pct": 30}, {"ticker": t[-2], "pct": 20}]}),
+                             content_type="application/json").json()
+        self.assertEqual(d["modelo"], "manual")
+        self.assertAlmostEqual(d["pct_renda_fixa"], 50)
+        self.assertIn("alertas", d)
+        erro = self.client.post(reverse("scoring:simular"),
+                                json.dumps({"itens": [{"ticker": t[-1], "pct": 80}, {"ticker": t[-2], "pct": 30}]}),
+                                content_type="application/json")
+        self.assertEqual(erro.status_code, 400)
+        vazio = self.client.post(reverse("scoring:simular"), json.dumps({"itens": []}),
+                                 content_type="application/json").json()
+        self.assertEqual(vazio["pct_renda_fixa"], 100)

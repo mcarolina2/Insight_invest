@@ -40,6 +40,25 @@ def _mais_restritiva(a, b):
     return min(a, b)
 
 
+# Opções do ajuste "Perda aceita" na página da carteira (chave enviada pela página)
+OPCOES_PERDA = {"0": 0.0, "5": 0.05, "15": 0.15, "livre": None}
+
+
+def perda_declarada(perfil_obj=None):
+    """Perda que o usuário marcou no questionário (fração; None = sem limite;
+    "ausente" se ainda não respondeu)."""
+    if perfil_obj is not None and "perda_max" in (perfil_obj.respostas or {}):
+        return PERDA_MAX_POR_RESPOSTA.get(int(perfil_obj.respostas["perda_max"]))
+    return "ausente"
+
+
+def opcoes_de_perda(perfil: str) -> list[str]:
+    """Chaves de OPCOES_PERDA permitidas no perfil: nunca acima do teto."""
+    teto = PERDA_MAX_POR_PERFIL.get(perfil, 0.15)
+    return [k for k, v in OPCOES_PERDA.items()
+            if teto is None or (v is not None and v <= teto)]
+
+
 def perda_maxima_do_usuario(perfil_obj=None, perfil: str | None = None):
     """
     Perda máxima usada na divisão ações/renda fixa: a MAIS RESTRITIVA entre a
@@ -95,10 +114,12 @@ def montar_carteira_completa(res_acoes: dict, perda_max, rf: float) -> dict:
     if w < 1:
         itens.append({"ticker": NOME_RENDA_FIXA, "tipo": "renda_fixa",
                       "descricao": DESCRICAO_RENDA_FIXA, "pct": round((1 - w) * 100, 2)})
+    # As ações aparecem mesmo com w = 0 (quem não aceita perdas): o usuário vê
+    # a carteira de ações do perfil, com 0% na carteira total, e pode aumentar
+    # o limite de perda (até o teto do perfil) para incluí-las.
     for t, pct in res_acoes["alocacao"].items():
-        if w > 0:
-            itens.append({"ticker": t, "tipo": "acao", "pct": round(pct * w, 2),
-                          "pct_nas_acoes": pct})
+        itens.append({"ticker": t, "tipo": "acao", "pct": round(pct * w, 2),
+                      "pct_nas_acoes": pct})
     return {
         "itens": itens,
         "pct_acoes": round(w * 100, 2),
