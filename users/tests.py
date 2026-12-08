@@ -19,3 +19,12 @@ class QuizTests(SimpleTestCase):
         r = resp(1); r["queda"] = 9
         with self.assertRaises(ValueError):
             classificar(r)
+
+class PaginaPerfisTests(TestCase):
+    """A página dos três perfis precisa de um caminho de volta."""
+
+    def test_visitante_ve_link_de_voltar(self):
+        from django.urls import reverse
+        resp = self.client.get(reverse('users:perfis'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Voltar ao início')

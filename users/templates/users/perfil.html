@@ -1,13 +1,5 @@
 {% extends "base.html" %}
-{% block titulo %}Meu perfil — Insight Invest{% if historico|length > 1 %}
-<div class="card">
-  <h1 style="font-size:16px">Histórico do questionário</h1>
-  {% for h in historico %}
-    <p style="margin:0 0 6px;font-size:14px">{{ h.criado_em|date:"d/m/Y H:i" }} — <b>{{ h.get_perfil_display }}</b> ({{ h.pontuacao }} pontos)</p>
-  {% endfor %}
-</div>
-{% endif %}
-{% endblock %}
+{% block titulo %}Meu perfil — Insight Invest{% endblock %}
 {% block conteudo %}
 <div class="card">
   <h1>{{ user.username }}</h1>
